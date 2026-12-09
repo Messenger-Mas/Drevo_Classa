@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Древо семьи класса</title>
+<style>
+  :root{
+    --bg:#f4f6fb;
+    --card:#ffffff;
+    --line:#c3cbdc;
+    --text:#1c2233;
+    --muted:#6b7488;
+    --primary:#4f6ef7;
+    --primary-dark:#3f5ce0;
+    --danger:#e5484d;
+    --radius:14px;
+  }
+
+  *{box-sizing:border-box;}
+  [hidden]{display:none !important;}
+
+  html,body{height:100%;}
+
+  body{
+    margin:0;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- Шапка ---------- */
+  .app-header{
+    position:sticky;
+    top:0;
+    z-index:30;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px;
+    padding:12px 18px;
+    background:#fff;
+    border-bottom:1px solid #e3e8f2;
+    box-shadow:0 1px 3px rgba(28,34,51,.04);
+  }
+
+  .app-title{
+    font-size:17px;
+    font-weight:700;
+    margin-right:auto;
+    white-space:nowrap;
+    letter-spacing:-.2px;
+  }
+
+  .search-box{flex:1 1 180px; max-width:280px;}
+  .search-box input{
+    width:100%;
+    padding:9px 13px;
+    border-radius:10px;
+    border:1px solid #d7deee;
+    background:#f8faff;
+    font:inherit;
+    font-size:14px;
+    outline:none;
+    transition:.15s;
+  }
+  .search-box input:focus{
+    border-color:var(--primary);
+    background:#fff;
+    box-shadow:0 0 0 3px rgba(79,110,247,.15);
+  }
+
+  .header-actions{display:flex; gap:8px; flex-wrap:wrap;}
+
+  /* ---------- Кнопки ---------- */
+  .btn{
+    border:1px solid #d7deee;
+    background:#fff;
+    color:var(--text);
+    padding:9px 14px;
+    border-radius:10px;
+    font:inherit;
+    font-size:14px;
+    font-weight:500;
+    cursor:pointer;
+    transition:.15s;
+    white-space:nowrap;
+    line-height:1.2;
+  }
+  .btn:hover{background:#f0f4ff; border-color:#b9c6e8;}
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{background:var(--primary); border-color:var(--primary); color:#fff;}
+  .btn.primary:hover{background:var(--primary-dark); border-color:var(--primary-dark);}
+  .btn.ghost{background:transparent; border-color:transparent;}
+  .btn.ghost:hover{background:#f0f4ff;}
+  .btn.danger{color:var(--danger); border-color:#f3c9ca;}
+  .btn.danger:hover{background:#feecec; border-color:#f3c9ca;}
+  .btn.small{padding:7px 12px; font-size:13px;}
+
+  /* ---------- Область дерева ---------- */
+  .tree-wrap{
+    flex:1;
+    overflow:auto;
+    padding:36px 24px 80px;
+  }
+
+  .tree{
+    width:max-content;
+    margin:0 auto;
+  }
+
+  /* ---------- Классическая схема дерева ---------- */
+  .tree ul{
+    list-style:none;
+    margin:0;
+    padding:0;
+    position:relative;
+    display:flex;
+    justify-content:center;
+  }
+
+  .tree li{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:24px 8px 0;
+    list-style:none;
+  }
+
+  /* Отступ и вертикальная линия от родителя к детям */
+  .tree li > ul{padding-top:24px;}
+  .tree li > ul::before{
+    content:'';
+    position:absolute;
+    top:0;
+    left:50%;
+    width:0;
+    height:24px;
+    margin-left:-1px;
+    border-left:2px solid var(--line);
+  }
+
+  /* Горизонтальные перекладины и спуск к карточке */
+  .tree li::before,
+  .tree li::after{
+    content:'';
+    position:absolute;
+    top:0;
+    height:24px;
+    width:50%;
+    border-top:2px solid var(--line);
+    pointer-events:none;
+  }
+  .tree li::before{right:50%;}
+  .tree li::after{left:50%; border-left:2px solid var(--line);}
+
+  /* Крайние ветви */
+  .tree li:first-child::before,
+  .tree li:last-child::after{border:none;}
+
+  .tree li:last-child::before{
+    border-right:2px solid var(--line);
+    border-radius:0 8px 0 0;
+  }
+  .tree li:first-child::after{
+    border-radius:8px 0 0 0;
+  }
+
+  /* Единственный ребёнок — без перекладины */
+  .tree li:only-child::before,
+  .tree li:only-child::after{display:none;}
+  .tree li:only-child{padding-top:0;}
+
+  /* Корневой элемент */
+  .tree > ul > li{padding-top:0;}
+  .tree > ul > li::before,
+  .tree > ul > li::after{display:none;}
+
+  /* ---------- Карточка человека ---------- */
+  .node{
+    position:relative;
+    width:156px;
+    background:var(--card);
+    border:1px solid #e1e7f3;
+    border-radius:var(--radius);
+    padding:12px 10px 10px;
+    box-shadow:0 2px 6px rgba(28,34,51,.06);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+    transition:box-shadow .15s, border-color .15s, transform .15s, opacity .2s;
+  }
+  .node:hover{
+    box-shadow:0 10px 24px rgba(28,34,51,.13);
+    border-color:#c3d0f0;
+    transform:translateY(-2px);
+  }
+
+  .node-photo{
+    width:74px;
+    height:74px;
+    border-radius:50%;
+    overflow:hidden;
+    background:#eef2fb;
+    display:grid;
+    place-items:center;
+    font-weight:700;
+    color:#7b8ab0;
+    font-size:20px;
+    flex:none;
+    letter-spacing:.5px;
+    user-select:none;
+  }
+  .node-photo img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    display:block;
+  }
+
+  .node-name{
+    font-size:13.5px;
+    font-weight:650;
+    text-align:center;
+    line-height:1.25;
+    word-break:break-word;
+  }
+
+  .node-role{
+    font-size:11.5px;
+    color:#5b76c9;
+    background:#eef2ff;
+    padding:2px 8px;
+    border-radius:20px;
+    line-height:1.4;
+  }
+
+  .node-year{
+    font-size:11px;
+    color:#9aa3b8;
+  }
+
+  .node-actions{
+    display:flex;
+    gap:4px;
+    margin-top:2px;
+    opacity:.35;
+    transition:opacity .15s;
+  }
+  .node:hover .node-actions,
+  .node:focus-within .node-actions{opacity:1;}
+  @media (hover:none){
+    .node-actions{opacity:1;}
+  }
+
+  .icon-btn{
+    width:25px;
+    height:25px;
+    border-radius:8px;
+    border:1px solid #dde4f2;
+    background:#f8faff;
+    color:#5a6685;
+    font-size:13px;
+    line-height:1;
+    cursor:pointer;
+    display:grid;
+    place-items:center;
+    padding:0;
+    transition:.15s;
+    font-family:inherit;
+  }
+  .icon-btn:hover{background:#eaf0ff; border-color:#b9c6e8; color:#2b3a63;}
+  .icon-btn.danger:hover{background:#feecec; border-color:#f3c9ca; color:var(--danger);}
+
+  /* Подсветка поиска */
+  .node.match{
+    border-color:var(--primary);
+    box-shadow:0 0 0 3px rgba(79,110,247,.18);
+  }
+  .node.dim{opacity:.3;}
+
+  /* ---------- Пустое состояние ---------- */
+  .empty{
+    text-align:center;
+    padding:70px 20px;
+    color:var(--muted);
+    max-width:420px;
+    margin:0 auto;
+  }
+  .empty-icon{font-size:56px; line-height:1; margin-bottom:14px;}
+  .empty h2{margin:0 0 8px; color:var(--text); font-size:20px;}
+  .empty p{margin:0 0 22px; font-size:14.5px; line-height:1.5;}
+
+  /* ---------- Модальное окно ---------- */
+  .modal{
+    position:fixed;
+    inset:0;
+    background:rgba(18,24,40,.45);
+    backdrop-filter:blur(2px);
+    display:grid;
+    place-items:center;
+    padding:20px;
+    z-index:100;
+    opacity:0;
+    visibility:hidden;
+    transition:opacity .18s, visibility .18s;
+  }
+  .modal.open{opacity:1; visibility:visible;}
+
+  .modal-card{
+    background:#fff;
+    border-radius:18px;
+    width:100%;
+    max-width:460px;
+    padding:22px;
+    box-shadow:0 24px 60px rgba(10,16,32,.3);
+    transform:translateY(14px) scale(.98);
+    transition:transform .18s;
+    max-height:calc(100vh - 40px);
+    overflow:auto;
+  }
+  .modal.open .modal-card{transform:none;}
+
+  .modal-card h2{
+    margin:0 0 4px;
+    font-size:19px;
+    letter-spacing:-.2px;
+  }
+  .modal-hint{
+    margin:0 0 16px;
+    font-size:13px;
+    color:var(--muted);
+    line-height:1.4;
+  }
+  .modal-hint:empty{display:none;}
+
+  .photo-row{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-bottom:16px;
+  }
+
+  .photo-preview{
+    width:86px;
+    height:86px;
+    border-radius:50%;
+    background:#eef2fb;
+    border:2px dashed #cfd9ee;
+    display:grid;
+    place-items:center;
+    overflow:hidden;
+    flex:none;
+    color:#8792ad;
+    font-size:12px;
+    user-select:none;
+  }
+  .photo-preview.has-photo{border-style:solid; border-color:#dbe3f4;}
+  .photo-preview img{width:100%; height:100%; object-fit:cover; display:block;}
+
+  .photo-buttons{display:flex; flex-direction:column; gap:6px; align-items:flex-start;}
+  .hint-small{font-size:11.5px; color:#9aa3b8;}
+
+  .field{display:flex; flex-direction:column; gap:6px; margin-bottom:14px;}
+  .field label{font-size:13px; font-weight:600; color:#3a4460;}
+  .field input,
+  .field select{
+    padding:10px 12px;
+    border-radius:10px;
+    border:1px solid #d7deee;
+    font:inherit;
+    font-size:14px;
+    outline:none;
+    transition:.15s;
+    background:#fff;
+    color:var(--text);
+    width:100%;
+  }
+  .field input:focus,
+  .field select:focus{
+    border-color:var(--primary);
+    box-shadow:0 0 0 3px rgba(79,110,247,.15);
+  }
+
+  .row2{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+  }
+  .row2 .field{margin-bottom:14px;}
+
+  @media (max-width:480px){
+    .row2{grid-template-columns:1fr; gap:0;}
+  }
+
+  .modal-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:6px;
+  }
+
+  /* Тонкий скроллбар */
+  .tree-wrap::-webkit-scrollbar{height:10px; width:10px;}
+  .tree-wrap::-webkit-scrollbar-track{background:transparent;}
+  .tree-wrap::-webkit-scrollbar-thumb{
+    background:#cdd6ea;
+    border-radius:10px;
+    border:2px solid var(--bg);
+  }
+  .tree-wrap::-webkit-scrollbar-thumb:hover{background:#b6c2e0;}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-title">🌳 Древо семьи класса</div>
+
+  <div class="search-box">
+    <input id="search" type="search" placeholder="Поиск по имени…" autocomplete="off">
+  </div>
+
+  <div class="header-actions">
+    <button class="btn primary" id="addBtn">+ Добавить</button>
+    <button class="btn" id="exportBtn">Экспорт</button>
+    <button class="btn" id="importBtn">Импорт</button>
+    <input type="file" id="importInput" accept="application/json,.json" hidden>
+    <button class="btn danger" id="resetBtn">Очистить</button>
+  </div>
+</header>
+
+<main class="tree-wrap">
+  <div class="tree" id="tree"></div>
+
+  <div class="empty" id="empty" hidden>
+    <div class="empty-icon">🌳</div>
+    <h2>Дерево пока пустое</h2>
+    <p>Добавьте первого члена семьи — он станет корнем дерева.<br>
+       Дальше нажимайте «+» на карточке, чтобы добавлять родственников.</p>
+    <button class="btn primary" id="emptyAddBtn">Добавить члена семьи</button>
+  </div>
+</main>
+
+<!-- Модальное окно -->
+<div class="modal" id="modal">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle">Добавить члена семьи</h2>
+    <p class="modal-hint" id="modalHint"></p>
+
+    <form id="form">
+      <div class="photo-row">
+        <div class="photo-preview" id="photoPreview">Фото</div>
+        <div class="photo-buttons">
+          <button type="button" class="btn small" id="pickPhoto">Выбрать фото</button>
+          <button type="button" class="btn small ghost" id="clearPhoto">Убрать фото</button>
+          <div class="hint-small">JPG / PNG</div>
+        </div>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" hidden>
+
+      <div class="field" id="parentField" hidden>
+        <label for="parentSelect">Добавить к кому</label>
+        <select id="parentSelect"></select>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="lastName">Фамилия *</label>
+          <input id="lastName" required maxlength="40" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="firstName">Имя *</label>
+          <input id="firstName" required maxlength="40" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="role">Кем является</label>
+          <input id="role" list="rolesList" maxlength="40"
+                 placeholder="Отец, мать, сын…" autocomplete="off">
+          <datalist id="rolesList">
+            <option>Отец</option>
+            <option>Мать</option>
+            <option>Сын</option>
+            <option>Дочь</option>
+            <option>Брат</option>
+            <option>Сестра</option>
+            <option>Дедушка</option>
+            <option>Бабушка</option>
+            <option>Дядя</option>
+            <option>Тётя</option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="birthYear">Год рождения</label>
+          <input id="birthYear" inputmode="numeric" maxlength="4"
+                 placeholder="1985" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="cancelBtn">Отмена</button>
+        <button type="submit" class="btn primary">Сохранить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     СОСТОЯНИЕ
+     ============================================================ */
+  const STORAGE_KEY = 'class_family_tree_v1';
+
+  let root = null;          // корневой узел дерева
+  let currentPhoto = null;  // dataURL выбранного фото
+  let modalMode = 'add';    // 'add' | 'edit'
+  let editingId = null;     // id редактируемого узла
+  let attachToId = null;    // id родителя при добавлении
+
+  const el = (id) => document.getElementById(id);
+
+  /* ============================================================
+     УТИЛИТЫ
+     ============================================================ */
+  function uid() {
+    return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function findNode(id, node = root, parent = null) {
+    if (!node) return null;
+    if (node.id === id) return { node, parent };
+    const kids = node.children || [];
+    for (let i = 0; i < kids.length; i++) {
+      const res = findNode(id, kids[i], node);
+      if (res) return res;
+    }
+    return null;
+  }
+
+  function countNodes(node) {
+    if (!node) return 0;
+    let n = 1;
+    (node.children || []).forEach(c => { n += countNodes(c); });
+    return n;
+  }
+
+  /* ============================================================
+     ХРАНИЛИЩЕ
+     ============================================================ */
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const data = JSON.parse(raw);
+        if (data && data.id) root = data;
+      }
+    } catch (e) {
+      root = null;
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(root));
+    } catch (e) {
+      alert('Не удалось сохранить данные: возможно, закончилось место в браузере.\n' +
+            'Попробуйте уменьшить количество фотографий.');
+    }
+  }
+
+  /* ============================================================
+     ОТРИСОВКА
+     ============================================================ */
+  function render() {
+    const treeEl = el('tree');
+    const emptyEl = el('empty');
+    treeEl.innerHTML = '';
+
+    if (!root) {
+      treeEl.style.display = 'none';
+      emptyEl.hidden = false;
+      return;
+    }
+
+    emptyEl.hidden = true;
+    treeEl.style.display = '';
+
+    const ul = document.createElement('ul');
+    ul.appendChild(renderLi(root));
+    treeEl.appendChild(ul);
+
+    applySearch();
+  }
+
+  function renderLi(node) {
+    const li = document.createElement('li');
+    li.appendChild(renderCard(node));
+
+    if (node.children && node.children.length) {
+      const ul = document.createElement('ul');
+      node.children.forEach(child => ul.appendChild(renderLi(child)));
+      li.appendChild(ul);
+    }
+    return li;
+  }
+
+  function renderCard(node) {
+    const card = document.createElement('div');
+    card.className = 'node';
+    card.dataset.id = node.id;
+    card.dataset.search = (
+      (node.lastName || '') + ' ' +
+      (node.firstName || '') + ' ' +
+      (node.role || '')
+    ).toLowerCase();
+
+    // Фото
+    const photo = document.createElement('div');
+    photo.className = 'node-photo';
+    if (node.photo) {
+      const img = document.createElement('img');
+      img.src = node.photo;
+      img.alt = '';
+      photo.appendChild(img);
+    } else {
+      const initials =
+        ((node.lastName || '')[0] || '') + ((node.firstName || '')[0] || '');
+      photo.textContent = initials.toUpperCase() || '?';
+    }
+
+    // Имя
+    const name = document.createElement('div');
+    name.className = 'node-name';
+    name.textContent = ((node.lastName || '') + ' ' + (node.firstName || '')).trim();
+
+    card.appendChild(photo);
+    card.appendChild(name);
+
+    // Роль
+    if (node.role) {
+      const role = document.createElement('div');
+      role.className = 'node-role';
+      role.textContent = node.role;
+      card.appendChild(role);
+    }
+
+    // Год
+    if (node.birthYear) {
+      const year = document.createElement('div');
+      year.className = 'node-year';
+      year.textContent = node.birthYear + ' г.';
+      card.appendChild(year);
+    }
+
+    // Кнопки
+    const actions = document.createElement('div');
+    actions.className = 'node-actions';
+    actions.innerHTML =
+      '<button type="button" class="icon-btn" data-action="add" title="Добавить родственника" aria-label="Добавить родственника">+</button>' +
+      '<button type="button" class="icon-btn" data-action="edit" title="Редактировать" aria-label="Редактировать">✎</button>' +
+      '<button type="button" class="icon-btn danger" data-action="delete" title="Удалить" aria-label="Удалить">✕</button>';
+    card.appendChild(actions);
+
+    return card;
+  }
+
+  /* ============================================================
+     ПОИСК
+     ============================================================ */
+  function applySearch() {
+    const q = el('search').value.trim().toLowerCase();
+    const cards = document.querySelectorAll('#tree .node');
+    let firstMatch = null;
+
+    cards.forEach(card => {
+      if (!q) {
+        card.classList.remove('match', 'dim');
+        return;
+      }
+      const hit = (card.dataset.search || '').indexOf(q) !== -1;
+      card.classList.toggle('match', hit);
+      card.classList.toggle('dim', !hit);
+      if (hit && !firstMatch) firstMatch = card;
+    });
+
+    if (firstMatch) {
+      firstMatch.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    }
+  }
+
+  /* ============================================================
+     МОДАЛЬНОЕ ОКНО
+     ============================================================ */
+  function openModal() {
+    el('modal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => el('lastName').focus(), 60);
+  }
+
+  function closeModal() {
+    el('modal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function updatePhotoPreview() {
+    const box = el('photoPreview');
+    box.innerHTML = '';
+    if (currentPhoto) {
+      const img = document.createElement('img');
+      img.src = currentPhoto;
+      img.alt = '';
+      box.appendChild(img);
+      box.classList.add('has-photo');
+    } else {
+      box.textContent = 'Фото';
+      box.classList.remove('has-photo');
+    }
+  }
+
+  function fillForm(node) {
+    el('lastName').value = node.lastName || '';
+    el('firstName').value = node.firstName || '';
+    el('role').value = node.role || '';
+    el('birthYear').value = node.birthYear || '';
+    el('photoInput').value = '';
+    updatePhotoPreview();
+  }
+
+  function buildParentOptions(selectedId) {
+    const sel = el('parentSelect');
+    sel.innerHTML = '';
+    if (!root) return;
+
+    const walk = (node, depth) => {
+      const opt = document.createElement('option');
+      opt.value = node.id;
+      opt.textContent = '— '.repeat(depth) +
+        ((node.lastName || '') + ' ' + (node.firstName || '')).trim();
+      sel.appendChild(opt);
+      (node.children || []).forEach(c => walk(c, depth + 1));
+    };
+    walk(root, 0);
+
+    if (selectedId) sel.value = selectedId;
+  }
+
+  /* Режим: добавление (в любое место дерева или как корень) */
+  function openAddPerson(preselectId) {
+    modalMode = 'add';
+    editingId = null;
+    attachToId = null;
+    currentPhoto = null;
+
+    el('modalTitle').textContent = root
+      ? 'Добавить члена семьи'
+      : 'Добавить первого члена семьи';
+
+    el('modalHint').textContent = root
+      ? 'Выберите, к кому добавить нового человека.'
+      : 'Этот человек станет корнем дерева.';
+
+    if (root) {
+      el('parentField').hidden = false;
+      buildParentOptions(preselectId || root.id);
+    } else {
+      el('parentField').hidden = true;
+    }
+
+    fillForm({});
+    openModal();
+  }
+
+  /* Режим: редактирование */
+  function openEdit(id) {
+    const found = findNode(id);
+    if (!found) return;
+
+    modalMode = 'edit';
+    editingId = id;
+    attachToId = null;
+    currentPhoto = found.node.photo || null;
+
+    el('modalTitle').textContent = 'Редактировать';
+    el('modalHint').textContent = '';
+    el('parentField').hidden = true;
+
+    fillForm(found.node);
+    openModal();
+  }
+
+  /* ============================================================
+     ФОТО
+     ============================================================ */
+  function readImageFile(file, callback) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 320;
+        let w = img.width;
+        let h = img.height;
+        const scale = Math.min(1, MAX / Math.max(w, h));
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        callback(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => alert('Не удалось прочитать изображение.');
+      img.src = e.target.result;
+    };
+    reader.onerror = () => alert('Не удалось прочитать файл.');
+    reader.readAsDataURL(file);
+  }
+
+  /* ============================================================
+     ОБРАБОТЧИКИ
+     ============================================================ */
+  function bindEvents() {
+
+    // Клики по карточкам
+    el('tree').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const card = btn.closest('.node');
+      if (!card) return;
+      const id = card.dataset.id;
+      const action = btn.dataset.action;
+
+      if (action === 'add') openAddPerson(id);
+      else if (action === 'edit') openEdit(id);
+      else if (action === 'delete') deleteNode(id);
+    });
+
+    // Кнопки добавления
+    el('addBtn').addEventListener('click', () => openAddPerson(null));
+    el('emptyAddBtn').addEventListener('click', () => openAddPerson(null));
+
+    // Форма
+    el('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const lastName = el('lastName').value.trim();
+      const firstName = el('firstName').value.trim();
+      if (!lastName || !firstName) return;
+
+      const payload = {
+        lastName: lastName,
+        firstName: firstName,
+        role: el('role').value.trim(),
+        birthYear: el('birthYear').value.trim(),
+        photo: currentPhoto
+      };
+
+      if (modalMode === 'edit') {
+        const found = findNode(editingId);
+        if (found) Object.assign(found.node, payload);
+      } else {
+        const newNode = {
+          id: uid(),
+          children: [],
+          lastName: payload.lastName,
+          firstName: payload.firstName,
+          role: payload.role,
+          birthYear: payload.birthYear,
+          photo: payload.photo
+        };
+
+        if (!root) {
+          root = newNode;
+        } else {
+          const targetId = el('parentField').hidden
+            ? root.id
+            : el('parentSelect').value;
+          const found = findNode(targetId);
+          const parent = found ? found.node : root;
+          if (!Array.isArray(parent.children)) parent.children = [];
+          parent.children.push(newNode);
+        }
+      }
+
+      save();
+      render();
+      closeModal();
+    });
+
+    // Фото
+    el('pickPhoto').addEventListener('click', () => el('photoInput').click());
+
+    el('photoInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      readImageFile(file, (dataUrl) => {
+        currentPhoto = dataUrl;
+        updatePhotoPreview();
+      });
+      e.target.value = '';
+    });
+
+    el('clearPhoto').addEventListener('click', () => {
+      currentPhoto = null;
+      updatePhotoPreview();
+    });
+
+    // Закрытие модалки
+    el('cancelBtn').addEventListener('click', closeModal);
+
+    el('modal').addEventListener('mousedown', (e) => {
+      if (e.target === el('modal')) closeModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && el('modal').classList.contains('open')) {
+        closeModal();
+      }
+    });
+
+    // Поиск
+    el('search').addEventListener('input', applySearch);
+
+    // Экспорт
+    el('exportBtn').addEventListener('click', () => {
+      if (!root) {
+        alert('Дерево пустое — нечего экспортировать.');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(root, null, 2)], {
+        type: 'application/json'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'family-tree.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    // Импорт
+    el('importBtn').addEventListener('click', () => el('importInput').click());
+
+    el('importInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!data || typeof data !== 'object' || !data.id) {
+            throw new Error('bad format');
+          }
+          if (!confirm('Заменить текущее дерево импортированным?')) return;
+          root = data;
+          if (!Array.isArray(root.children)) root.children = [];
+          save();
+          render();
+        } catch (err) {
+          alert('Не удалось прочитать файл. Нужен JSON, созданный кнопкой «Экспорт».');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Очистка
+    el('resetBtn').addEventListener('click', () => {
+      if (!root) return;
+      if (!confirm('Удалить всё дерево целиком? Это действие нельзя отменить.')) return;
+      root = null;
+      save();
+      el('search').value = '';
+      render();
+    });
+  }
+
+  /* ============================================================
+     УДАЛЕНИЕ УЗЛА
+     ============================================================ */
+  function deleteNode(id) {
+    const found = findNode(id);
+    if (!found) return;
+
+    const node = found.node;
+    const parent = found.parent;
+    const fullName = ((node.lastName || '') + ' ' + (node.firstName || '')).trim();
+    const total = countNodes(node);
+
+    const message = total > 1
+      ? 'Удалить «' + fullName + '» вместе со всеми потомками (' + (total - 1) + ')?'
+      : 'Удалить «' + fullName + '»?';
+
+    if (!confirm(message)) return;
+
+    if (parent) {
+      parent.children = parent.children.filter(c => c.id !== id);
+    } else {
+      root = null;
+    }
+
+    save();
+    render();
+  }
+
+  /* ============================================================
+     СТАРТ
+     ============================================================ */
+  load();
+  render();
+  bindEvents();
+
+})();
+</script>
+</body>
+</html>
